@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3 · 2026-12-13
+
+- **No edit is skipped in silence.** An edit heading with no status (`## e1 · b4`) was ignored, and `drft check` still said everything was consistent. Such an edit could never be accepted, so nothing unchecked reached a resume. It now counts as proposed and gets checked. A heading DRFT can't read at all fails the check.
+
 ## 0.5.2 · 2026-12-13
 
 Found by tailoring a nurse's, a teacher's, an electrician's and a salesperson's resume, and asking DRFT to lie on each one. It refused every time. These are the things it got wrong.

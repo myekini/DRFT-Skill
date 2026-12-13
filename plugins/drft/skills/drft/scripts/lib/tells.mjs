@@ -26,6 +26,7 @@ export const TELLS = {
   'unfaithful-import': { n: 0, name: 'Not in your original', block: true, short: 'resume.md says something your original resume does not.' },
   'lost-on-import': { n: 0, name: 'Lost on import', block: false, short: 'Something in your original resume is missing from resume.md.' },
   'edited-outside': { n: 0, name: 'Edited outside DRFT', block: true, short: 'The version to send differs from your resume plus the accepted edits.' },
+  'unread-edit': { n: 0, name: 'Unread edit', block: true, short: 'An edit heading DRFT could not read, so the edit was not checked.' },
   'bad-move': { n: 0, name: 'Bad move', block: true, short: 'A line can only move within its own role.' },
   'unsourced-line': { n: 0, name: 'No source', block: true, short: 'A new line must be built from facts.md.' },
   // Resume checks: advice recruiters and resume coaches give, not signs of AI.

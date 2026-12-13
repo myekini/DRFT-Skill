@@ -58,8 +58,10 @@ export function withFrontMatter(data, body) {
 //   why: The role asks for pipelines at scale. Uses your numbers.
 //   facts: f1
 // "## e2 · hide b7 · proposed" leaves b7 out of this version only.
-// "## e1 · b4 · proposed", or with an operation: "hide b1", "move b5", "add after b4".
-const EDIT_HEAD = /^##\s+(e\d+)\s*[·|•-]\s*(?:(hide|move|add after|add)\s+)?([a-z]\d+|headline)\s*[·|•-]\s*(proposed|accepted|rejected)\s*$/i;
+// "## e1 · b4 · proposed" (no status means proposed), or with an operation: "hide b1", "move b5", "add after b4".
+const EDIT_HEAD = /^##\s+(e\d+)\s*[·|•-]\s*(?:(hide|move|add after|add)\s+)?([a-z]\d+|headline)(?:\s*[·|•-]\s*(proposed|accepted|rejected))?\s*$/i;
+// An edit heading DRFT can't read. It has to be reported: an edit that is skipped looks like one that passed.
+export const unreadEdits = (text) => String(text).split(/\r?\n/).filter((l) => /^##\s+e\d+\b/i.test(l) && !EDIT_HEAD.test(l));
 const opOf = (word) => (word ? word.toLowerCase().split(/\s+/)[0] : 'edit');
 const opWord = { edit: '', hide: 'hide ', move: 'move ', add: 'add after ' };
 
@@ -71,7 +73,7 @@ export function parseEdits(text) {
     const h = raw.match(EDIT_HEAD);
     if (h) {
       const op = opOf(h[2]);
-      cur = { id: h[1], op, hide: op === 'hide', target: h[3], status: h[4].toLowerCase(), before: '', after: '', to: '', why: '', facts: '' };
+      cur = { id: h[1], op, hide: op === 'hide', target: h[3], status: (h[4] ?? 'proposed').toLowerCase(), before: '', after: '', to: '', why: '', facts: '' };
       edits.push(cur);
       last = null;
       continue;

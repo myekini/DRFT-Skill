@@ -10,11 +10,11 @@ import { TELLS, checkEdit, checkImport, checkStuffing, gluedWords, lintResume, p
 import { confirmed, TOOLS, hasTerm, norm, numbers, terms, wordList } from './lib/text.mjs';
 import { measureVoice, voiceMarkdown } from './lib/voice.mjs';
 import {
-  STATUSES, frontMatter, listApplications, parseEdits, parsePlan, read, resolveApplication,
+  STATUSES, frontMatter, listApplications, parseEdits, parsePlan, read, resolveApplication, unreadEdits,
   setEditStatus, slugify, today, withFrontMatter, write,
 } from './lib/workspace.mjs';
 
-const VERSION = '0.5.2';
+const VERSION = '0.5.3';
 const tty = process.stdout.isTTY && !process.env.NO_COLOR;
 const paint = (code) => (s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : String(s));
 const bold = paint(1);
@@ -249,7 +249,8 @@ function evaluate(app) {
   const edits = parseEdits(read(editsPath));
   const results = edits.map((e) => ({ edit: e, findings: e.status === 'rejected' ? [] : checkEdit(e, ctx) }));
   const imported = importFindings(read(P.resume));
-  return { ctx, edits, results, editsPath, imported, outside: outsideFindings(app, ctx, results) };
+  const unread = unreadEdits(read(editsPath)).map((l) => ({ tell: 'unread-edit', block: true, message: `"${l.trim()}" was not checked. Write it like "## e1 · b4 · proposed".` }));
+  return { ctx, edits, results, editsPath, imported, unread, outside: outsideFindings(app, ctx, results) };
 }
 
 function expected(ctx, results) {
@@ -281,15 +282,16 @@ function outsideFindings(app, ctx, results) {
 
 function cmdCheck() {
   const app = appOrFail();
-  const { results, imported, outside } = evaluate(app);
+  const { results, imported, unread, outside } = evaluate(app);
   const live = results.filter((r) => r.edit.status !== 'rejected');
   const blocked = live.filter((r) => r.findings.some((f) => f.block));
-  const baseBlocked = [...imported, ...outside].filter((f) => f.block);
+  const baseBlocked = [...imported, ...unread, ...outside].filter((f) => f.block);
   if (flags.json) {
-    say(JSON.stringify({ app: app.slug, import: imported, outside, edits: results.map((r) => ({ ...r.edit, findings: r.findings })) }, null, 2));
+    say(JSON.stringify({ app: app.slug, import: imported, unread, outside, edits: results.map((r) => ({ ...r.edit, findings: r.findings })) }, null, 2));
   } else {
     say(bold(`DRFT check · ${app.company ?? app.slug} · ${app.role ?? ''}`) + dim('  · no AI used'));
     if (imported.length) { say(''); printImport(imported); }
+    if (unread.length) { say(''); say(red("  DRFT can't read these edits:")); unread.forEach((f) => printFinding(f)); }
     if (outside.length) { say(''); say(red('  This version was changed outside DRFT:')); outside.forEach((f) => printFinding(f)); }
     if (!results.length) say(dim('  No edits yet.'));
     for (const { edit, findings } of results) {
@@ -306,7 +308,7 @@ function cmdCheck() {
     }
     say('');
     if (blocked.length) say(red(`${blocked.length} edit${blocked.length === 1 ? '' : 's'} blocked. They can't be accepted until fixed.`));
-    else if (baseBlocked.length) say(red('Fix resume.md or this version first. Nothing can be accepted until it matches.'));
+    else if (baseBlocked.length) say(red(unread.length === baseBlocked.length ? 'Fix those headings, then check again.' : 'Fix resume.md or this version first. Nothing can be accepted until it matches.'));
     else say(green(`✓ Consistent with your sources: every number and name traces to ${read(P.source) ? 'your original resume' : 'resume.md'} or facts.md.`) + dim('\n  This checks consistency, not truth. Only you can confirm a claim is true.'));
   }
   process.exit(blocked.length || baseBlocked.length ? 1 : 0);

@@ -637,3 +637,22 @@ test('0.5.2: a short resume gets bigger type in the PDF and the Word file, a ful
   assert.match(toDocx(NURSE).toString('utf8'), /<w:sz w:val="22"\/><w:szCs w:val="22"\/><w:lang/);
   assert.match(toDocx(full).toString('utf8'), /<w:sz w:val="19"\/><w:szCs w:val="19"\/><w:lang/);
 });
+
+test('0.5.3: an edit is never skipped in silence', () => {
+  const n = nurse('', '## e1 · b2 · proposed\nbefore: Helped train new nurses\nafter: Helped train new nurses on the unit\nwhy: x\n', '## Requirements\n- [ ] Epic — gap\n');
+  const check = (edits) => {
+    fs.writeFileSync(path.join(n.folder, 'edits.md'), edits);
+    fs.rmSync(path.join(n.folder, 'resume.md'), { force: true });
+    try { return { code: 0, out: n.run('check', n.slug) }; } catch (e) { return { code: e.status, out: e.stdout }; }
+  };
+  const body = '\nbefore: Helped train new nurses\nafter: Helped train 40 new nurses on Epic\nwhy: x\n';
+  for (const head of ['## e1 · b2 · proposed', '## e1 · b2']) {
+    const r = check(head + body);
+    assert.equal(r.code, 1, head);
+    assert.match(r.out, /e1.*b2.*proposed.*blocked/, head);
+  }
+  const odd = check('## e1 · reword b2 please' + body);
+  assert.equal(odd.code, 1);
+  assert.match(odd.out, /was not checked/);
+  assert.doesNotMatch(odd.out, /Consistent with your sources/);
+});
