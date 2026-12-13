@@ -72,6 +72,14 @@ test('an edit using only confirmed facts passes', () => {
   assert.deepEqual(checkEdit(edit(line.id, line.text, 'Built 40 data pipelines used by six product teams.'), c), []);
 });
 
+test('the README example passes with its fact, and is blocked without it', () => {
+  const before = 'Worked with stakeholders to improve data quality.';
+  const after = 'Cut data quality incidents by about 30% by adding dbt tests.';
+  const run = (c) => checkEdit(edit([...c.resume.byId.values()].find((l) => l.text === before).id, before, after), c);
+  assert.deepEqual(run(ctx('- f1: Added dbt tests and cut data quality incidents by about 30%. (told DRFT, 2026-12-12)')), []);
+  assert.ok(tells(run(ctx())).includes('phantom-metric'));
+});
+
 test('phantom metric: a number nobody gave it is blocked, and the job description is named', () => {
   const c = ctx('- f1: Built about 40 data pipelines.', 'Improve data quality by 40% a year.');
   const line = [...c.resume.byId.values()].find((l) => l.text.startsWith('Worked with stakeholders'));

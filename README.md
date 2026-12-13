@@ -53,21 +53,21 @@ Package the contents of [the skill folder](plugins/drft/skills/drft) as a ZIP an
 
 ## How it works
 
-The job asks for pipelines at scale. Your resume says:
+The job asks for better data quality. Your resume says:
 
-> Built data pipelines for product teams.
+> Worked with stakeholders to improve data quality.
 
-DRFT asks for the detail that would make the line stronger:
+DRFT asks what changed, by how much, and how you did it (the XYZ method):
 
-> **DRFT:** How many pipelines did you build, and who used them?
+> **DRFT:** What did you actually do, and what improved, by roughly how much?
 >
-> **You:** About 40, used by six product teams.
+> **You:** I added dbt tests. Incidents dropped about 30%.
 
 It proposes:
 
-> Built **40** data pipelines **used by six** product teams.
+> Cut data quality incidents **by about 30%** **by adding dbt tests**.
 
-The edit passes the code check because the numbers came from a fact you confirmed. Accept it or keep your original wording. Accepted edits build the version for that job as a PDF and a Word file.
+The edit passes the code check because the number and the tool came from a fact you confirmed. Accept it or keep your original wording. Accepted edits build the version for that job as a PDF and a Word file.
 
 This example uses the [Alex Morgan sample](examples/alex-morgan.md). The confirmed-fact edit is also covered by the [checker tests](test/drft.test.mjs).
 
