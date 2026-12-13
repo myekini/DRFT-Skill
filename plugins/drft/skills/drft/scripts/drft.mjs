@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileStem, pageCount, pageFor, toDocx, toHtml, toPdf } from './lib/export.mjs';
 import { assignIds, editableLines, headlineOf, parseResume, render } from './lib/resume.mjs';
-import { TELLS, checkEdit, checkImport, checkStuffing, gluedWords, lintResume, parseMove } from './lib/tells.mjs';
+import { TELLS, checkEdit, checkImport, checkStuffing, gluedWords, lintResume, parseMove, thinRoles } from './lib/tells.mjs';
 import { confirmed, TOOLS, hasTerm, norm, numbers, terms, wordList } from './lib/text.mjs';
 import { measureVoice, voiceMarkdown } from './lib/voice.mjs';
 import {
@@ -14,7 +14,7 @@ import {
   setEditStatus, slugify, today, withFrontMatter, write,
 } from './lib/workspace.mjs';
 
-const VERSION = '0.5.1';
+const VERSION = '0.5.2';
 const tty = process.stdout.isTTY && !process.env.NO_COLOR;
 const paint = (code) => (s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : String(s));
 const bold = paint(1);
@@ -164,6 +164,10 @@ Edits may only use what is in resume.md or here. Add one line per fact, with whe
   process.exit(found.some((f) => f.block) ? 1 : 0);
 }
 
+function printThin(thin, indent = '') {
+  say(`${indent}${yellow('!')} ${bold('Room to say more:')} about ${thin.words} words, short for one page. Ask about ${thin.roles.map((r) => `${r.role} (${r.lines} line${r.lines === 1 ? '' : 's'}${r.results ? '' : ', no result'})`).join('; ')}.`);
+}
+
 function cmdLint() {
   if (flags.tells) return cmdTells();
   const file = rest[0] ? path.resolve(rest[0]) : P.resume;
@@ -175,7 +179,8 @@ function cmdLint() {
   const results = lintResume(resume, measureVoice(resume));
   const lines = editableLines(resume).length;
   const total = results.reduce((n, r) => n + r.findings.length, 0);
-  if (flags.json) return say(JSON.stringify({ lines, tells: total, results: results.map((r) => ({ line: r.line.n, text: r.line.text, findings: r.findings })) }, null, 2));
+  const thin = thinRoles(resume);
+  if (flags.json) return say(JSON.stringify({ lines, tells: total, thin, results: results.map((r) => ({ line: r.line.n, text: r.line.text, findings: r.findings })) }, null, 2));
 
   say(bold(`DRFT lint · ${path.basename(file)}`) + dim(`  · ${lines} lines · no AI used`));
   say('');
@@ -186,7 +191,8 @@ function cmdLint() {
   const byTell = {};
   for (const r of results) for (const f of r.findings) byTell[f.tell] = (byTell[f.tell] ?? 0) + 1;
   say('');
-  if (!total) return say(green('✓ Clean. This reads like a person wrote it.'));
+  if (thin) { printThin(thin); say(''); }
+  if (!total) return say(thin ? green('✓ No tells in what is there.') : green('✓ Clean. This reads like a person wrote it.'));
   say(bold(`${total} tell${total === 1 ? '' : 's'} in ${results.length} of ${lines} lines.`));
   say(Object.entries(byTell).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${TELLS[t].name} ×${n}`).join(' · '));
   const buzz = byTell['buzzword-soup'] ?? 0;
@@ -360,17 +366,45 @@ function buildApp(app) {
   const pages = printed ? pageCount(pdf) : null;
   const fit = ctx.plan.requirements.length ? fitOf(ctx, results, { pages }) : null;
   const changes = path.join(app.folder, 'changes.md');
-  write(changes, changeLog(app, ctx, results, { page, pages, fit }));
+  write(changes, changeLog(app, ctx, results, { page, pages, fit, built: today() }));
   const saved = savedFolder(app);
   fs.mkdirSync(saved, { recursive: true });
   for (const f of [docx, printed ? pdf : null, changes]) if (f) fs.copyFileSync(f, path.join(saved, path.basename(f)));
-  // The tracker shows each job's score.
+  saveScore(app, fit);
+  return { app: app.slug, folder: app.folder, saved, page, pages, score: fit?.score ?? null, files: { docx, pdf: printed ? pdf : null, html, changes }, edited: overrides.size, hidden: hidden.size, moved: moves.length, added: adds.length, thin: thinRoles(parseResume(md)), warnings: checkStuffing(md, render(ctx.resume), ctx.keywords) };
+}
+
+// The tracker shows each job's score.
+function saveScore(app, fit) {
   const job = path.join(app.folder, 'job.md');
   const { data, body } = frontMatter(read(job));
   data.score = fit ? `${fit.score.total}` : '';
   write(job, withFrontMatter(data, body));
   writeTracker();
-  return { app: app.slug, folder: app.folder, saved, page, pages, score: fit?.score ?? null, files: { docx, pdf: printed ? pdf : null, html, changes }, edited: overrides.size, hidden: hidden.size, moved: moves.length, added: adds.length, warnings: checkStuffing(md, render(ctx.resume), ctx.keywords) };
+}
+
+// plan.md is re-marked after edits are accepted, which changes the score. Bring changes.md, its saved copy and the
+// tracker up to date, so every place shows the same number. Files that were sent are not touched.
+function syncScore(app) {
+  const { ctx, results } = evaluate(app);
+  if (!ctx.plan.requirements.length) return null;
+  const sent = read(path.join(app.folder, 'resume.md'));
+  const pdf = path.join(app.folder, `${fileStem(sent || '')}.pdf`);
+  const pages = sent && fs.existsSync(pdf) ? pageCount(pdf) : null;
+  const fit = fitOf(ctx, results, { pages });
+  const changes = path.join(app.folder, 'changes.md');
+  const log = read(changes);
+  if (log && sent === expected(ctx, results).md) {
+    const built = log.match(/^Built (\S+) · (A4|US Letter)/m);
+    const next = changeLog(app, ctx, results, { page: built?.[2] === 'A4' ? 'a4' : 'letter', pages, fit, built: built?.[1] ?? today() });
+    if (next !== log) {
+      write(changes, next);
+      const saved = path.join(savedFolder(app), 'changes.md');
+      if (fs.existsSync(saved)) fs.copyFileSync(changes, saved);
+    }
+    saveScore(app, fit);
+  }
+  return fit;
 }
 
 const SCORE_NOTE = "how well this version fits the posting, by DRFT's rules. Not an ATS result, not a prediction.";
@@ -393,6 +427,7 @@ function printBuilt(app, b) {
   if (b.score) { say(''); printScore(b.score); }
   else say(dim(`  No match score yet: map the posting in plan.md, then build again.`));
   if (b.pages > 2) say(`  ${yellow('!')} ${b.pages} pages. Most recruiters expect one or two: hide the lines that help this job least.`);
+  if (b.thin) printThin(b.thin, '  ');
   for (const f of b.warnings) printFinding(f, '  ');
   say('');
   say(dim('  Open the PDF and read it once before you send it.'));
@@ -435,7 +470,8 @@ function monthOf(s, end) {
   if (/present|current|now/i.test(s)) return new Date().getFullYear() * 12 + new Date().getMonth();
   const m = s.match(/([a-z]{3})[a-z]*\.?\s+((?:19|20)\d{2})|((?:19|20)\d{2})/i);
   if (!m) return null;
-  if (m[3]) return Number(m[3]) * 12 + (end ? 11 : 0);
+  // A year on its own could be any month. Assume the two roles met there, not that they overlapped.
+  if (m[3]) return Number(m[3]) * 12 + (end ? 0 : 11);
   const i = MON.indexOf(m[1].toLowerCase());
   return Number(m[2]) * 12 + (i < 0 ? (end ? 11 : 0) : i);
 }
@@ -458,8 +494,37 @@ function overlappingRoles(md) {
   return out;
 }
 
+// What an interviewer would ask about a line, from what is new in it.
+const CREDENTIAL = /\b(licen[cs]ed?|licen[cs]es|certified|certificates?|certifications?|registration|accreditation|accredited)\b/i;
+const MEASURE = /%|percent|[$£€₦]|\d\s?x\b/i;
+const list = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}` : xs[0]);
+// A count someone can be asked about: "15 meetings", "a crew of 3". Not a label or a spec:
+// "Year 11", "OSHA 30", "Level 2", "NEC 2023", "480V", "by year 3".
+function isCount(line, text) {
+  if (/^(19|20)\d{2}$/.test(text)) return false;
+  const at = line.search(new RegExp(`(?<![\\w.,])${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?!\\w)`));
+  if (at < 0) return false; // "1200A", "480V": a spec, read as part of a word
+  const prev = line.slice(0, at).match(/([A-Za-z][\w-]*)\s+$/);
+  if (!prev) return true;
+  if (/^(year|level|grade|key|stage|phase|tier|class|type|part|unit|section|version|step|band|series|form|act)$/i.test(prev[1])) return false;
+  const opens = line.slice(0, at).trim() === prev[1]; // "Built 40 pipelines": a verb that starts the line, not a label
+  return opens ? !/^[A-Z]{2,}$/.test(prev[1]) : !/^[A-Z]/.test(prev[1]);
+}
+function prepQuestion(line, fresh, section = '') {
+  const nums = fresh.filter((c) => c.number);
+  const names = fresh.filter((c) => !c.number).map((c) => c.text);
+  const tools = names.filter((t) => TOOLS.includes(t.toLowerCase()) || /skill|tool|technolog/i.test(section));
+  if (CREDENTIAL.test(line) || /licen[cs]|certif|qualification/i.test(section)) return 'Have the details to hand: who issued it, the number, and when it expires.';
+  const measured = nums.find((c) => MEASURE.test(c.text));
+  if (measured) return `Where does "${measured.text}" come from, and how was it measured?`;
+  const count = nums.find((c) => isCount(line, c.text));
+  if (count) return `Be ready to back up "${count.text}" with one real example.`;
+  if (tools.length) return `Be ready to say where you used ${list(tools)} and what you did with ${tools.length > 1 ? 'them' : 'it'}.`;
+  return 'This is new on your resume. Have one real example ready.';
+}
+
 const clip = (s, n = 90) => (s.length > n ? s.slice(0, n - 1).trimEnd() + '…' : s);
-function changeLog(app, ctx, results, { page, pages, fit }) {
+function changeLog(app, ctx, results, { page, pages, fit, built }) {
   const facts = factSources(ctx.facts);
   const accepted = results.filter((r) => r.edit.status === 'accepted');
   const { overrides } = expected(ctx, results);
@@ -469,7 +534,7 @@ function changeLog(app, ctx, results, { page, pages, fit }) {
   const original = resumeCorpus(ctx.resume);
   const lines = [
     `# Changes · ${app.company ?? app.slug} · ${app.role ?? ''}`, '',
-    `Built ${today()} · ${page === 'a4' ? 'A4' : 'US Letter'}${pages ? ` · ${pages} page${pages === 1 ? '' : 's'}` : ''}. Your base resume is unchanged.`, '',
+    `Built ${built} · ${page === 'a4' ? 'A4' : 'US Letter'}${pages ? ` · ${pages} page${pages === 1 ? '' : 's'}` : ''}. Your base resume is unchanged.`, '',
   ];
   if (fit) {
     const s = fit.score;
@@ -503,9 +568,7 @@ function changeLog(app, ctx, results, { page, pages, fit }) {
       ledger.push(`| ${claim.text} | ${e.id} | ${id ? `${id}, ${facts.get(id).label}` : 'not traced: check it'} |`);
     }
     if (!fresh.length) continue;
-    const num = fresh.find((c) => c.number);
-    const names = fresh.filter((c) => !c.number).map((c) => c.text);
-    const q = num ? `Where does "${num.text}" come from, and how was it measured?` : `Be ready to say where you used ${names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names.at(-1)}` : names[0]} and what you did with ${names.length > 1 ? 'them' : 'it'}.`;
+    const q = prepQuestion(e.after, fresh, ctx.resume.byId.get(e.target)?.section);
     prep.push(`- **${e.id}** ("${clip(e.after)}"): ${q}`);
   }
   if (ledger.length || reused) {
@@ -550,7 +613,7 @@ function formatChecks(md, pages) {
   const entries = lines.filter((l) => /^###\s/.test(l));
   return [
     { ok: /@|\+?\d[\d\s().-]{7,}\d/.test(head), fix: 'add an email or phone under your name' },
-    { ok: sections.some((h) => /experience|employment|work history/.test(h)) && sections.some((h) => /education|skills/.test(h)), fix: 'use standard section names (Experience, Education, Skills)' },
+    { ok: sections.some((h) => /experience|employment|work history|career|^##\s+work\s*$/.test(h)) && sections.some((h) => /education|skills/.test(h)), fix: 'use standard section names (Experience, Education, Skills)' },
     { ok: entries.length > 0 && entries.every((e) => /\b(19|20)\d{2}\b|present|current/i.test(e)), fix: 'date every role' },
     { ok: pages ? pages <= 2 : wordList(md).length <= 1100, fix: 'keep it to two pages' },
     { ok: !gluedWords(md) && !/!\[|^\s*\|?\s*:?-{3,}:?\s*\|/m.test(md), fix: 'plain text only: no run-together words, tables or images' },
@@ -629,10 +692,8 @@ function fitOf(ctx, results, { pages = null } = {}) {
 
 function cmdMatch() {
   const app = appOrFail();
-  const { ctx, results } = evaluate(app);
-  if (!ctx.plan.requirements.length) fail(`No requirements in ${app.slug}/plan.md yet. Map the job description first.`);
-  const pdf = path.join(app.folder, `${fileStem(read(path.join(app.folder, 'resume.md')) || '')}.pdf`);
-  const f = fitOf(ctx, results, { pages: fs.existsSync(pdf) ? pageCount(pdf) : null });
+  const f = syncScore(app);
+  if (!f) fail(`No requirements in ${app.slug}/plan.md yet. Map the job description first.`);
   const { rows, problems, stale, coverage, ofMet, clear, gaps, unclear, kwFound, keywords, missingKw, score } = f;
 
   if (flags.json) return say(JSON.stringify({ score, requirements: rows, coverage, ofWhatYouHave: ofMet, clear: clear.length, unclear: unclear.map((u) => ({ requirement: u.label, note: u.note })), gaps: gaps.map((g) => g.label), keywords: { found: kwFound, missing: missingKw }, problems, stale }, null, 2));
@@ -664,6 +725,7 @@ function cmdStatus() {
   const app = appOrFail();
   const status = (rest[1] ?? '').toLowerCase();
   if (!STATUSES.includes(status)) fail(`Status must be one of: ${STATUSES.join(', ')}`);
+  syncScore(app);
   const file = path.join(app.folder, 'job.md');
   const { data, body } = frontMatter(read(file));
   data.status = status;

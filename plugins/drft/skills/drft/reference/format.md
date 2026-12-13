@@ -65,7 +65,7 @@ The PDF and Word files use one clean, single-column layout that applicant tracki
 | `- bullet` | a bullet |
 | `Label: items` (in any section; for bullets, only in skills sections) | the label in bold |
 
-Paper is US Letter when the contact block names a US state or Canadian province, and A4 otherwise. Pass `--page a4` or `--page letter` to `accept`, `reject` or `export` to choose.
+A resume under about 300 words prints in larger type with more space, so a short career still fills the page well. Paper is US Letter when the contact block names a US state or Canadian province, and A4 otherwise. Pass `--page a4` or `--page letter` to `accept`, `reject` or `export` to choose.
 
 ## Importing a resume
 
@@ -114,7 +114,7 @@ Spark, Kafka, Airflow, data quality
 
 Every `[x]` and `[~]` must cite evidence: a line id (`b4`), an accepted `add` edit (`e3`), a confirmed fact (`f2`), or quoted text for something with no id, like a degree in a heading (`"B.Sc. Computer Science"`). Quoted text must appear on the version being sent. A requirement backed only by a fact is true but not on the page, so it counts half until a line shows it. `drft fit` checks that the ids exist and aren't hidden. A requirement that lists tools with "or", "e.g." or in brackets needs one of them; one that names tools with "and" needs all of them.
 
-After accepting edits, re-mark the plan: a line that was buried may now be easy to see. `drft fit` reminds you when edits.md is newer than plan.md.
+After accepting edits, re-mark the plan, then run `drft fit`: a line that was buried may now be easy to see, and `fit` writes the new score to `changes.md`, its saved copy and the tracker. `drft fit` reminds you when edits.md is newer than plan.md.
 
 ## edits.md
 
@@ -149,7 +149,7 @@ Five kinds of change, all for this application only:
 |---|---|---|
 | `## e1 · b4` | Rewords b4 | `before`, `after` |
 | `## e2 · move b4` | Moves b4 within its role | `to: before b2` or `to: after b3`, a line in the same role |
-| `## e3 · add after b3` | Adds a new line after b3, in the same role | `after`, and `facts` citing at least one fact in facts.md |
+| `## e3 · add after b3` | Adds a new line after b3, in the same role and the same form (a bullet after a bullet, a plain line after a plain line) | `after`, and `facts` citing at least one fact in facts.md |
 | `## e4 · hide b1` | Leaves b1 out | nothing else |
 | `## e5 · headline` | Replaces the line under your name, or adds one | `after`: words from your resume, facts or the job title; no numbers, links or commas (separate parts with `·`). `before` is optional |
 

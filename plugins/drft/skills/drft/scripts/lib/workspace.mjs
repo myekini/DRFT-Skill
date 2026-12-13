@@ -131,7 +131,7 @@ export function parsePlan(text) {
         // Ids cite resume lines (b4), accepted new lines (e5) or confirmed facts (f2).
         ids: bare.match(/\b[bef]\d+\b/g) ?? [],
         quotes,
-        note: bare.replace(/\b[bef]\d+\b,?/g, '').replace(/\s+/g, ' ').replace(/^[\s,:;]+|[\s,:;]+$/g, '').trim(),
+        note: bare.replace(/\(\s*(?:[bef]\d+[,\s]*)+\)/g, ' ').replace(/\b[bef]\d+\b,?/g, '').replace(/\s+/g, ' ').replace(/^[\s,:;]+|[\s,:;]+$/g, '').trim(),
       });
     } else if (section.startsWith('keyword')) {
       for (const k of raw.split(',')) if (k.trim() && !k.trim().startsWith('<')) keywords.push(k.trim());

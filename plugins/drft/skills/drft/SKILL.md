@@ -14,7 +14,7 @@ The one thing you never do is invent. Numbers, tools, titles, employers, dates a
 
 ## Setup
 
-Run the checker with `node <skill-dir>/scripts/drft.mjs <command>`, where `<skill-dir>` is the folder that contains this SKILL.md. Run it from the person's project folder. If `npx drft-resume` is available you can use that instead. Add `--json` whenever you need to read the output.
+Every `drft <command>` in these files means `node <skill-dir>/scripts/drft.mjs <command>`, where `<skill-dir>` is the folder that contains this SKILL.md. The checker ships with the skill, so it is never on the PATH and never needs installing: don't search for it. Run it from the person's project folder. If you can't tell where the skill is, use `npx -y drft-resume <command>`. Don't hand over unchecked edits or stop because `drft` "isn't installed". Add `--json` whenever you need to read the output.
 
 The workspace is `./drft/` (see [reference/format.md](reference/format.md)):
 
@@ -31,12 +31,14 @@ drft/resumes/<date> <Company> - <Role>/   a copy of the files for every job, kep
 
 If `node` can't run here (for example, in a chat with no code execution), follow [reference/tells.md](reference/tells.md) by hand and tell the person, once, that the automatic checks did not run.
 
+**Do the whole request.** "Set up my resume and tailor it to this job" is one job: import, lint, map the posting, propose the edits you can already make, and ask your questions, all in one turn.
+
 ## Commands
 
 | The person says | Do |
 |---|---|
 | "set up", shares a resume, `init` | Import: [reference/format.md](reference/format.md#importing-a-resume) |
-| "check my resume", "improve my resume", "does it sound like AI", `lint` | `drft lint`, then explain the top 3 fixes in plain words. Offer to make them as edits, asking for any missing facts first |
+| "check my resume", "improve my resume", "does it sound like AI", `lint` | `drft lint`, then explain the top 3 fixes in plain words. If it prints "Room to say more", ask about those roles. Offer to make them as edits, asking for any missing facts first |
 | pastes a job description, "tailor", `tailor` | Tailor: [reference/tailor.md](reference/tailor.md) |
 | "accept 1 and 3", "keep mine", `accept`, `reject` | `drft accept <app> e1 e3` or `drft reject <app> …`. This also rewrites the files to send. Tell them the PDF and Word file paths, the page count and the match score it prints, and point them to `changes.md` and the saved copy in `drft/resumes/`. If it found no Chrome or Edge, there is no PDF: tell them to open `resume.html` and print to PDF |
 | "how well do I match", "what are my chances", "ATS score", `fit` | `drft fit <app>`. Lead with the requirement table: what's supported, the real gaps, and what's unclear. Then the match score, described as DRFT's rules, never as an ATS result or the odds of an interview |
@@ -63,7 +65,7 @@ If `node` can't run here (for example, in a chat with no code execution), follow
 8. **The person decides.** Nothing is accepted until they say so.
 9. **Every change goes through drft.** Never write `drft/resume.md`, `source.txt` or an application's `resume.md` yourself after setup. `drft check` compares them with the original and with the accepted edits, and blocks anything that doesn't match.
 10. **Say what the check means, no more.** `drft check` confirms every number and name traces to their original resume or facts.md. It does not prove anything is true. Say "consistent with what you gave me", never "verified".
-11. **Be honest about the fit and the job.** Mark unclear requirements `[?]` instead of guessing. Re-mark the plan after accepting edits, then run `drft fit`. Never mark a row `[x]` to raise the score. If the posting is generic, call the result a focused adaptation.
+11. **Be honest about the fit and the job.** Mark unclear requirements `[?]` instead of guessing. Re-mark the plan after accepting edits, then run `drft fit`, and quote only the score it prints. Never mark a row `[x]` to raise the score. If the posting is generic, call the result a focused adaptation.
 
 ## Saving tokens
 

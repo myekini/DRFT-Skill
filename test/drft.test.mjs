@@ -7,8 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { numbers, terms } from '../plugins/drft/skills/drft/scripts/lib/text.mjs';
 import { assignIds, parseResume, render } from '../plugins/drft/skills/drft/scripts/lib/resume.mjs';
-import { fileStem, findBrowser, layout, pageFor, toHtml, toPdf } from '../plugins/drft/skills/drft/scripts/lib/export.mjs';
-import { checkEdit, checkStuffing, lintResume } from '../plugins/drft/skills/drft/scripts/lib/tells.mjs';
+import { fileStem, findBrowser, toDocx, layout, pageFor, toHtml, toPdf } from '../plugins/drft/skills/drft/scripts/lib/export.mjs';
+import { checkEdit, checkStuffing, lintResume, thinRoles } from '../plugins/drft/skills/drft/scripts/lib/tells.mjs';
 import { measureVoice } from '../plugins/drft/skills/drft/scripts/lib/voice.mjs';
 import { parseEdits, parsePlan, setEditStatus } from '../plugins/drft/skills/drft/scripts/lib/workspace.mjs';
 
@@ -400,7 +400,7 @@ test('fit: unclear requirements are listed, not counted; facts can be cited; cha
   const changes = fs.readFileSync(path.join(folder, 'changes.md'), 'utf8');
   assert.match(changes, /e1 · reworded:\*\* Built 40 data pipelines/);
   assert.match(changes, /\| 40 \| e1 \| f1, backed by evidence \(team wiki, 2025\) \|/);
-  assert.match(changes, /Where does "40" come from/);
+  assert.match(changes, /back up "40" with one real example/);
   assert.match(changes, /Kubernetes\*\*, and your resume doesn't show it/);
   assert.match(changes, /Unclear: \*\*Top-tier company experience\*\*/);
 });
@@ -527,4 +527,113 @@ test('the date on a fact is not a number you gave', () => {
   const c = ctx('- f1: Built data pipelines for product teams. (told DRFT, 2026-12-12)');
   const line = [...c.resume.byId.values()].find((l) => l.text === 'Built data pipelines for product teams.');
   assert.ok(tells(checkEdit(edit(line.id, line.text, 'Built 12 data pipelines for product teams.'), c)).includes('phantom-metric'));
+});
+
+// A nurse's resume, the test that found the four 0.5.2 problems.
+const NURSE = `# Jordan Reyes, RN
+Columbus, OH | jordan@example.com
+## Work
+### Staff Nurse | Riverbend Hospital | June 2021 - present
+- Cared for 5-6 patients a shift on a 32 bed unit
+- Helped train new nurses
+### Patient Care Tech | Riverbend Hospital | 2019 - 2021
+- Vitals, ADLs, blood draws
+## Education
+BSN, Ohio State University, 2021
+
+Certs: BLS, ACLS
+`;
+function nurse(facts, edits, plan) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'drft-'));
+  const run = (...a) => execFileSync(process.execPath, [cli, '--dir', dir, ...a], { encoding: 'utf8' });
+  fs.writeFileSync(path.join(dir, 'in.md'), NURSE);
+  run('init', path.join(dir, 'in.md'));
+  fs.writeFileSync(path.join(dir, 'facts.md'), facts);
+  run('new', 'Lakeshore', 'Registered Nurse');
+  const [slug] = fs.readdirSync(path.join(dir, 'applications'));
+  const folder = path.join(dir, 'applications', slug);
+  fs.writeFileSync(path.join(folder, 'plan.md'), plan);
+  fs.writeFileSync(path.join(folder, 'edits.md'), edits);
+  return { dir, run, slug, folder, out: run('accept', slug, 'all'), changes: () => fs.readFileSync(path.join(folder, 'changes.md'), 'utf8') };
+}
+
+test('0.5.2: interview prep asks what an interviewer would ask', () => {
+  const n = nurse(
+    '- f1: Active Ohio RN license. (told DRFT, 2026-12-13)\n- f2: Precepted about 4 new grads. (told DRFT, 2026-12-13)\n- f3: Cut falls by 20% and charted in Epic. (told DRFT, 2026-12-13)\n',
+    '## e1 · add after b5 · proposed\nafter: Active Ohio RN license\nwhy: x\nfacts: f1\n\n## e2 · b2 · proposed\nbefore: Helped train new nurses\nafter: Precepted about 4 new grads\nwhy: x\nfacts: f2\n\n## e3 · add after b2 · proposed\nafter: Cut falls by 20%\nwhy: x\nfacts: f3\n\n## e4 · add after b2 · proposed\nafter: Charted in Epic\nwhy: x\nfacts: f3\n',
+    '## Requirements\n- [x] BLS and ACLS — b5\n## Keywords\nBLS\n',
+  );
+  const c = n.changes();
+  assert.doesNotMatch(c, /where you used (Ohio|RN|Epic)/);
+  assert.match(c, /Active Ohio RN license"\): Have the details to hand/);
+  assert.match(c, /new grads"\): Be ready to back up "4"/);
+  assert.match(c, /Cut falls by 20%"\): Where does "20%" come from, and how was it measured/);
+  // "2019 - 2021" next to "June 2021 - present" is one job after another, not two at once.
+  assert.doesNotMatch(c, /overlap in time/);
+  // "Work" is a standard section name.
+  assert.doesNotMatch(c, /standard section names/);
+});
+
+test('0.5.2: a new line takes the form of the line above it', () => {
+  const n = nurse('- f1: Active Ohio RN license. (told DRFT, 2026-12-13)\n- f2: Charted vitals every four hours. (told DRFT, 2026-12-13)\n',
+    '## e1 · add after b5 · proposed\nafter: Active Ohio RN license\nwhy: x\nfacts: f1\n\n## e2 · add after b3 · proposed\nafter: Charted vitals every four hours\nwhy: x\nfacts: f2\n',
+    '## Requirements\n- [x] BLS and ACLS — b5\n## Keywords\nBLS\n');
+  const md = fs.readFileSync(path.join(n.folder, 'resume.md'), 'utf8');
+  assert.match(md, /\nCerts: BLS, ACLS\nActive Ohio RN license\n/);
+  assert.match(md, /\n- Charted vitals every four hours\n/);
+  // The line under a role heading is its subtitle: what follows it is still a bullet.
+  const p = parseResume('# A\na@b.co\n## Work\n### Dev | Acme | 2020 - 2021\nClient project {#b1}\n- Built it {#b2}\n');
+  assert.match(render(p, { adds: [{ after: 'b1', text: 'Shipped it' }] }), /\n- Shipped it\n/);
+});
+
+test('0.5.2: a short page names the roles worth asking about, and a full one does not', () => {
+  const thin = thinRoles(parseResume(assignIds(NURSE).text));
+  assert.deepEqual(thin.roles.map((r) => r.role), ['Staff Nurse, Riverbend Hospital', 'Patient Care Tech, Riverbend Hospital']);
+  const full = NURSE.replace('- Vitals, ADLs, blood draws', Array(30).fill('- Took vitals for 12 patients a shift and reported changes to the nurse').join('\n'));
+  assert.equal(thinRoles(parseResume(assignIds(full).text)), null);
+  const n = nurse('', '', '## Requirements\n- [x] BLS and ACLS — b5\n');
+  assert.match(n.run('lint'), /Room to say more:.*Patient Care Tech, Riverbend Hospital \(1 line, no result\)/);
+  assert.match(n.out === '' ? '' : n.run('export', n.slug), /Room to say more/);
+});
+
+test('0.5.2: re-marking the plan updates the score everywhere', () => {
+  const n = nurse('- f2: Precepted about 4 new grads. (told DRFT, 2026-12-13)\n',
+    '## e1 · b2 · proposed\nbefore: Helped train new nurses\nafter: Precepted about 4 new grads\nwhy: x\nfacts: f2\n',
+    '## Requirements\n- [~] Train new grads — b2\n- [x] BLS and ACLS — b5\n');
+  const score = (t) => t.match(/(\d+)\/100/)[1];
+  const before = score(n.changes());
+  fs.writeFileSync(path.join(n.folder, 'plan.md'), '## Requirements\n- [x] Train new grads — b2\n- [x] BLS and ACLS — b5\n');
+  const fit = JSON.parse(n.run('fit', n.slug, '--json'));
+  const [saved] = fs.readdirSync(path.join(n.dir, 'resumes'));
+  assert.notEqual(String(fit.score.total), before);
+  for (const t of [n.changes(), fs.readFileSync(path.join(n.dir, 'resumes', saved, 'changes.md'), 'utf8'), fs.readFileSync(path.join(n.dir, 'applications.md'), 'utf8')]) {
+    assert.equal(score(t), String(fit.score.total));
+  }
+});
+
+test('0.5.2: every Claude Code command says where the checker is', () => {
+  const folder = path.join(root, 'plugins/drft/commands');
+  for (const f of fs.readdirSync(folder)) {
+    const text = fs.readFileSync(path.join(folder, f), 'utf8');
+    const rel = text.match(/\$\{CLAUDE_PLUGIN_ROOT\}\/([\w./-]+\.mjs)/)?.[1];
+    assert.ok(rel && fs.existsSync(path.join(root, 'plugins/drft', rel)), `${f} must point to the checker`);
+  }
+});
+
+test('0.5.2: interview prep knows a count from a label', () => {
+  const ask = (after) => nurse(`- f1: ${after}. (told DRFT, 2026-12-13)\n`, `## e1 · add after b2 · proposed\nafter: ${after}\nwhy: x\nfacts: f1\n`, '## Requirements\n- [x] BLS and ACLS — b5\n').changes().match(/\*\*e1\*\* \([^\n]*\): ([^\n]*)/)[1];
+  assert.match(ask('Raised Year 11 grade 4+ from 58% to 71%'), /"58%"/);
+  assert.match(ask('Ran a crew of 3 when the foreman was out'), /back up "3"/);
+  assert.match(ask('Took vitals for 12 patients in Year 11'), /back up "12"/);
+  for (const line of ['Teach GCSE chemistry to Year 11 groups', 'Replaced 480V panels', 'Redline drawings to NEC 2023', 'Ran trim-out solo by year 3', 'Finished OSHA 30 training']) {
+    assert.match(ask(line), /one real example ready/, line);
+  }
+});
+
+test('0.5.2: a short resume gets bigger type in the PDF and the Word file, a full one does not', () => {
+  const full = NURSE.replace('- Vitals, ADLs, blood draws', Array(30).fill('- Took vitals for 12 patients a shift and reported changes to the nurse').join('\n'));
+  assert.match(toHtml(NURSE), /font-size: 11pt/);
+  assert.doesNotMatch(toHtml(full), /font-size: 11pt/);
+  assert.match(toDocx(NURSE).toString('utf8'), /<w:sz w:val="22"\/><w:szCs w:val="22"\/><w:lang/);
+  assert.match(toDocx(full).toString('utf8'), /<w:sz w:val="19"\/><w:szCs w:val="19"\/><w:lang/);
 });

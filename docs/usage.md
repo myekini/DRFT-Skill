@@ -77,7 +77,7 @@ node plugins/drft/skills/drft/scripts/drft.mjs help
 
 A requirement only counts fully when a line on the page supports it. One backed only by something you told DRFT is true but not yet visible, so it counts half. These are rule-based measures, not predictions of an interview or an ATS ranking.
 
-**The match score** sums those up: requirements shown (60 points), the posting's keywords present (25) and format (15: contact details, standard section names, dated roles, two pages at most, plain text). 85 and up is strong, 65 to 84 fair, below 65 a stretch. Requirements carry most of the weight, so keywords alone can't make a weak fit look strong. It is not an ATS result and does not predict interviews. It appears in `drft fit`, after every accept, in `changes.md`, and in the tracker.
+**The match score** sums those up: requirements shown (60 points), the posting's keywords present (25) and format (15: contact details, standard section names, dated roles, two pages at most, plain text). 85 and up is strong, 65 to 84 fair, below 65 a stretch. Requirements carry most of the weight, so keywords alone can't make a weak fit look strong. It is not an ATS result and does not predict interviews. It appears in `drft fit`, after every accept, in `changes.md`, and in the tracker. `drft fit` updates it in all of them, so they always agree.
 
 Every accepted version is also saved in `drft/resumes/<date> <Company> - <Role>/` (PDF, Word file and `changes.md`), one folder per job.
 

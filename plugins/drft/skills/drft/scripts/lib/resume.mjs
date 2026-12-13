@@ -107,7 +107,8 @@ export function assignIds(text) {
 // The resume as Markdown without ids or locks, with accepted edits applied
 // and hidden lines left out. Nothing is ever removed from the base file.
 // moves: [{ id, pos: 'before' | 'after', ref }] reorders a line within its role.
-// adds: [{ after, text }] inserts a new bullet after a line.
+// adds: [{ after, text }] inserts a new line after a line, in the same form: a bullet after a bullet,
+// a plain line after a plain line ("Certs: BLS, ACLS"), so it never prints as a lone bullet.
 export function arrange(parsed, { moves = [], adds = [] } = {}) {
   let order = [...parsed.lines];
   for (const m of moves) {
@@ -121,9 +122,13 @@ export function arrange(parsed, { moves = [], adds = [] } = {}) {
   const extra = new Map();
   for (const a of adds) extra.set(a.after, [...(extra.get(a.after) ?? []), a.text]);
   if (extra.size) {
+    let above = null;
     order = order.flatMap((l) => {
+      // The plain line straight under a role heading is its subtitle, so what follows it is still a bullet.
+      const kind = l.kind === 'para' && above?.kind !== 'h3' ? 'para' : 'bullet';
+      if (l.kind !== 'blank') above = l;
       const more = l.id ? extra.get(l.id) : null;
-      return more ? [l, ...more.map((text) => ({ kind: 'bullet', text, id: null, section: l.section, entry: l.entry, added: true }))] : [l];
+      return more ? [l, ...more.map((text) => ({ kind, text, id: null, section: l.section, entry: l.entry, added: true }))] : [l];
     });
   }
   return order;

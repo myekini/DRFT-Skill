@@ -72,6 +72,8 @@ function zip(files) {
 // Centered name, title and contact links; uppercase section headings over a rule;
 // "Title | Organisation" with the dates right-aligned; an italic line under a role;
 // hanging bullets; bold labels on "Label: items" lines. Calibri 9.5pt, navy accents.
+// A short resume gets 11pt and more air, so it reads as a full page instead of a strip at the top of one.
+export const isShort = (markdown) => (String(markdown).match(/[\p{L}\p{N}]+/gu) ?? []).length < 300;
 
 const NAVY = '1F2A44';
 const LINK = '1F4E8C';
@@ -192,7 +194,15 @@ export function toHtml(markdown, { page } = {}) {
   li::marker { content: "•  "; }
   p { margin: 0; }
   a { color: inherit; text-decoration: none; }
-  @media print { body { padding: 0; max-width: none; } }
+${isShort(markdown) ? `  body { font-size: 11pt; line-height: 1.4; }
+  h1 { font-size: 22pt; }
+  .tagline { font-size: 12.5pt; margin: 2pt 0; }
+  h2 { font-size: 11.5pt; margin: 15pt 0 5pt; padding-bottom: 2pt; }
+  .entry { margin-top: 8pt; }
+  h2 + .entry { margin-top: 0; }
+  .sub { font-size: 10.5pt; }
+  li { margin-top: 2.5pt; }
+` : ''}  @media print { body { padding: 0; max-width: none; } }
 </style>
 </head>
 <body>
@@ -246,9 +256,15 @@ export function toDocx(markdown, { page } = {}) {
     }
   }
 
+  const short = isShort(markdown);
+  // Word takes half points for type and twentieths of a point for space.
+  const roomy = (xml) => (short ? xml
+    .replace(/(<w:szC?s? w:val=")(\d+)"/g, (_, a, n) => `${a}${Math.round(n * 1.16)}"`)
+    .replace(/(w:before=")(\d+)"/g, (_, a, n) => `${a}${{ 100: 300, 60: 160, 10: 50 }[n] ?? n}"`)
+    .replace(/(w:after=")(40)"/g, '$1100"') : xml);
   const document = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-<w:body>${body.join('')}<w:sectPr><w:pgSz w:w="${size.w}" w:h="${size.h}"/><w:pgMar w:top="${MARGIN.top}" w:right="${MARGIN.side}" w:bottom="${MARGIN.bottom}" w:left="${MARGIN.side}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body>
+<w:body>${roomy(body.join(''))}<w:sectPr><w:pgSz w:w="${size.w}" w:h="${size.h}"/><w:pgMar w:top="${MARGIN.top}" w:right="${MARGIN.side}" w:bottom="${MARGIN.bottom}" w:left="${MARGIN.side}" w:header="0" w:footer="0" w:gutter="0"/></w:sectPr></w:body>
 </w:document>`;
 
   const styles = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
@@ -273,7 +289,7 @@ export function toDocx(markdown, { page } = {}) {
     ['word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/numbering" Target="numbering.xml"/>${rels}</Relationships>`],
     ['word/document.xml', document],
-    ['word/styles.xml', styles],
+    ['word/styles.xml', roomy(styles).replace('w:line="240"', short ? 'w:line="276"' : 'w:line="240"')],
     ['word/numbering.xml', numbering],
   ]);
 }

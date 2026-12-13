@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.2 · 2026-12-13
+
+Found by tailoring a nurse's, a teacher's, an electrician's and a salesperson's resume, and asking DRFT to lie on each one. It refused every time. These are the things it got wrong.
+
+- **The checker is always found.** `/drft:setup` could report that `drft` "isn't installed" and stop. Every command now says where the checker is.
+- **One request, one go.** "Set up my resume and tailor it to this job" no longer stops after setup.
+- **It asks about every job you've had.** A short resume now prints "Room to say more" with the roles that say too little, and DRFT asks about them, older jobs included.
+- **One match score.** `drft fit` updates `changes.md`, its saved copy and the tracker, so they always show the same number.
+- **Interview prep that makes sense.** It asks how a percentage was measured, for an example behind a count, and for the details of a license. It no longer asks where you "used" Ohio, or what the 11 in "Year 11" counts.
+- **Licenses and certificates go with the others,** not in a bullet on their own. A new line takes the form of the line above it.
+- **Short resumes fill the page better.** Under about 300 words, the PDF and Word file use larger type and more space.
+- **No false overlap.** "2019 - 2021" followed by "June 2021 - present" isn't two jobs at once.
+- **"Work" counts as a standard section name** in the format score.
+
 ## 0.5.1 · 2026-12-13
 
 Two fixes to the checker.

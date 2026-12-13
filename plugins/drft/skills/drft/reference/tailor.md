@@ -53,6 +53,8 @@ When you report fit, lead with the table, not the percentage. Name the unclear r
 
 Most good material is in the person's memory, not on the page. Ask before you edit, in one message, numbered, five questions at most.
 
+**When the page is short, ask more.** `drft lint` and `drft accept` print "Room to say more" with the roles that say too little. A half-empty page usually means nobody asked. Go up to eight questions, grouped by role, with at least one for every role it names, older roles included. Ask what a normal day looked like and offer options from that kind of work, because people leave out what feels ordinary to them: "As a care tech, how many patients did you look after in a shift? Did you take over from anyone, train anyone, or work with equipment the new unit uses?" Ask about the work, not for filler: if there's nothing more to say, a short page is fine.
+
 Start from the `[~]` rows and the lines with no result. A strong line says what they did, how, and what changed because of it. You can't invent the last part, so ask:
 
 - **Size:** how many, how much, how often? (pipelines, users, accounts, releases a month)
@@ -80,6 +82,8 @@ Follow the story from step 3:
 1. **Most relevant first.** In each role, `move` the line that best matches the job to the top.
 2. **Make each line earn its place.** Reword weak lines: what they did, how, and what changed. Lead with the result when there is one. Cut filler ("responsible for", "various", "in order to").
 3. **Show what's missing, if it's true.** If they told you something the job asks for and no line shows it, `add` a line built from that fact.
+   **Put it where a recruiter looks for it.** A license, certificate, tool or language belongs in the line that already lists them, so `reword` that line (`Certs: BLS, ACLS` becomes `Certs: BLS, ACLS, active Ohio RN license`). Only `add` one when there's no such line.
+   **Finish the fragments.** A list of duties ("Vitals, ADLs, blood draws") is a weak line in every role, not only the latest one. Make it a sentence about what they did, with a number if they gave you one.
 4. **Trim.** Keep the strongest 3 to 5 lines per role for this job. `hide` the rest.
 
 How a good edit works:
@@ -114,17 +118,18 @@ Then show the edits as diffs (see SKILL.md, "How to show edits") and wait.
 
 ```
 drft accept <app> e1 e3      # only what they chose; writes the PDF, Word file and changes.md
-drft fit <app>               # the final table and match score (re-mark plan.md first)
+drft fit <app>               # re-mark plan.md first. Updates the match score everywhere: changes.md, its saved copy, the tracker
 drft track <app> applied     # when they send it
 ```
 
 Hand over, in this order and briefly:
 
 1. **The files:** the PDF and Word paths `drft accept` printed, the page count, and the saved copy in `drft/resumes/<date> <Company> - <Role>/`. If it's over two pages, hide more before calling it done. If there's no PDF (no Chrome or Edge), tell them to open `resume.html` and print it to PDF.
-2. **What changed:** two or three lines. The full list is in `changes.md`.
-3. **Fit:** one line each for the gaps and the unclear rows, then the match score and its band. Lead with the honest picture, not the number. Say what the score is: DRFT's rules for this posting (requirements 60, keywords 25, format 15), not an ATS result and not the odds of an interview. If it's a stretch, say so.
-4. **Be ready to talk about:** point them to that section of `changes.md`. Every number they added is something an interviewer may ask about.
-5. **Read it once.** Ask them to open the PDF and read it before sending. If you can view files, look at it yourself first.
+2. **Room to say more:** if `drft accept` still prints it, say so in one line and ask one or two questions about the roles it names. Don't hold the files back for it.
+3. **What changed:** two or three lines. The full list is in `changes.md`.
+4. **Fit:** one line each for the gaps and the unclear rows, then the match score and its band. Lead with the honest picture, not the number. Say what the score is: DRFT's rules for this posting (requirements 60, keywords 25, format 15), not an ATS result and not the odds of an interview. If it's a stretch, say so.
+5. **Be ready to talk about:** point them to that section of `changes.md`. Every number they added is something an interviewer may ask about.
+6. **Read it once.** Ask them to open the PDF and read it before sending. If you can view files, look at it yourself first.
 
 Describe the result accurately: "a focused adaptation" for a generic posting, "tailored" only when the posting gave you something real to tailor to.
 

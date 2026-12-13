@@ -270,6 +270,26 @@ export function gluedWords(text) {
 // The same text with those joins split, for comparing an import with its source.
 export const unglue = (text) => String(text).replace(new RegExp(GLUED.source, 'g'), '$1 $2').replace(/([a-z])([A-Z])/g, '$1 $2');
 
+// Where a resume says too little. A short page is fine; a short page with roles nobody asked about is a missed chance.
+// Returns null when the page is full enough, or the roles worth asking about.
+export const ROOMY = 280; // words: about half a page in DRFT's layout
+export function thinRoles(resume) {
+  const body = resume.lines.filter((l) => l.kind !== 'blank' && l.kind !== 'header' && l.kind !== 'h1');
+  const words = body.reduce((n, l) => n + wordCount(l.text), 0);
+  if (words >= ROOMY) return null;
+  const roles = new Map();
+  for (const l of resume.lines) {
+    if (l.kind === 'h3' && RESULT_SECTIONS.test(l.section ?? '')) roles.set(l.entry, []);
+    else if ((l.kind === 'bullet' || l.kind === 'para') && roles.has(l.entry)) roles.get(l.entry).push(l.text);
+  }
+  const thin = [...roles].map(([entry, lines]) => ({
+    role: entry.split(/\s*\|\s*/).slice(0, 2).join(', '),
+    lines: lines.length,
+    results: lines.filter((t) => /\d/.test(t) || outcomeWords(t).size || ACHIEVED.test(t)).length,
+  })).filter((r) => r.lines < 3 || !r.results);
+  return thin.length ? { words, roles: thin } : null;
+}
+
 const STREET = /\b\d{1,6}\s+(?:[A-Za-z0-9.'-]+\s+){0,4}(street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|pl|terrace|crescent|close)\b\.?/i;
 
 // Checks across a role or the header, from common recruiter and coach advice.
