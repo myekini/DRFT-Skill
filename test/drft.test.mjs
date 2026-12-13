@@ -486,3 +486,37 @@ test('0.5: the PDF keeps hyphenated words whole, and overlapping roles get a pre
   assert.match(changes, /\*\*Engineer, Mobi\*\* and \*\*Team Lead, Bincom\*\* overlap/);
   assert.doesNotMatch(changes, /Acme\*\* overlap|Acme\*\* and/);
 });
+
+test('a fact that says no never clears the tool it names', () => {
+  const job = 'Kubernetes in production. Experience with Terraform.';
+  const before = 'Built data pipelines for product teams.';
+  const run = (facts, after) => {
+    const c = ctx(facts, job);
+    const line = [...c.resume.byId.values()].find((l) => l.text === before);
+    return tells(checkEdit(edit(line.id, line.text, after), c));
+  };
+  const onK8s = 'Built data pipelines on Kubernetes for product teams.';
+  for (const fact of [
+    '- f4: Has never used Kubernetes. (told DRFT, 2026-12-12)',
+    "- f4: Hasn't used Kubernetes in production.",
+    '- f4: Hasn’t used Kubernetes.',
+    '- f4: Kubernetes: no',
+    '- f4: Has never used Kubernetes.\r\n- f5: Uses Airflow.\r\n',
+    '- f4: No experience with Kubernetes.',
+    '- f4: Ran Airflow but not Kubernetes.',
+    '- f4: Has not used Terraform, Helm or Kubernetes.',
+  ]) assert.ok(run(fact, onK8s).includes('borrowed-claim'), fact);
+  // What they did do still counts, in the same fact or another one.
+  for (const fact of [
+    '- f4: Ran the pipelines on Kubernetes, never on Terraform.',
+    '- f4: Has not used Terraform. Ran the pipelines on Kubernetes.',
+    '- f4: Never used Terraform but ran the pipelines on Kubernetes.',
+    '- f4: Moved to Kubernetes with no downtime.',
+  ]) assert.ok(!run(fact, onK8s).includes('borrowed-claim'), fact);
+});
+
+test('the date on a fact is not a number you gave', () => {
+  const c = ctx('- f1: Built data pipelines for product teams. (told DRFT, 2026-12-12)');
+  const line = [...c.resume.byId.values()].find((l) => l.text === 'Built data pipelines for product teams.');
+  assert.ok(tells(checkEdit(edit(line.id, line.text, 'Built 12 data pipelines for product teams.'), c)).includes('phantom-metric'));
+});

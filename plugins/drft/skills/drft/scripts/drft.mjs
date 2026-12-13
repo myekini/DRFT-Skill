@@ -7,14 +7,14 @@ import path from 'node:path';
 import { fileStem, pageCount, pageFor, toDocx, toHtml, toPdf } from './lib/export.mjs';
 import { assignIds, editableLines, headlineOf, parseResume, render } from './lib/resume.mjs';
 import { TELLS, checkEdit, checkImport, checkStuffing, gluedWords, lintResume, parseMove } from './lib/tells.mjs';
-import { TOOLS, hasTerm, norm, numbers, terms, wordList } from './lib/text.mjs';
+import { confirmed, TOOLS, hasTerm, norm, numbers, terms, wordList } from './lib/text.mjs';
 import { measureVoice, voiceMarkdown } from './lib/voice.mjs';
 import {
   STATUSES, frontMatter, listApplications, parseEdits, parsePlan, read, resolveApplication,
   setEditStatus, slugify, today, withFrontMatter, write,
 } from './lib/workspace.mjs';
 
-const VERSION = '0.5.0';
+const VERSION = '0.5.1';
 const tty = process.stdout.isTTY && !process.env.NO_COLOR;
 const paint = (code) => (s) => (tty ? `\x1b[${code}m${s}\x1b[0m` : String(s));
 const bold = paint(1);
@@ -602,7 +602,7 @@ function fitOf(ctx, results, { pages = null } = {}) {
     const valid = !missing.length && !absent.length && visible.length + quotes.length > 0;
     // A citation has to say something about the requirement, not just exist.
     const evidence = [...visible.map((id) => added.get(id) ?? overrides.get(id) ?? ctx.resume.byId.get(id)?.text ?? factText(id)), ...quotes].join(' ');
-    const proven = !valid || shares(r.label, evidence + ' ' + ctx.facts);
+    const proven = !valid || shares(r.label, evidence + ' ' + confirmed(ctx.facts));
     let status = STATUS[r.mark];
     if (r.mark === 'x' && valid && !proven) { problems.push(`"${r.label}" cites ${[...r.ids, ...quotes.map((q) => `"${q}"`)].join(', ')}, but they don't mention it. Shown as weak until they do.`); status = STATUS['~']; }
     if (counted && !valid) status = 'Not shown';

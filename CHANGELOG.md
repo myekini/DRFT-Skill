@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.1 · 2026-12-13
+
+Two fixes to the checker.
+
+- **A "no" no longer counts as a yes.** A fact like "Has never used Kubernetes" used to clear Kubernetes for your resume. Facts that say you haven't done something are kept, and the tools they name stay blocked.
+- **Dates on facts aren't your numbers.** The "12" in `(told DRFT, 2026-12-12)` could clear an invented 12. It can't now.
+
 ## 0.5.0 · 2026-12-11
 
 Found by running DRFT on a real resume against a real job.

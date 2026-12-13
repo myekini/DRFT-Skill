@@ -80,6 +80,25 @@ export function hasTerm(text, term) {
   return new RegExp(`(^|[^A-Za-z0-9])${escape(term)}($|[^A-Za-z0-9+#])`, 'i').test(String(text));
 }
 
+// What facts.md says the person did. "Has never used Kubernetes" is worth keeping, but it must not
+// clear Kubernetes for use, and the date in "(told DRFT, 2026-12-12)" must not clear "12".
+const NEGATED = /\b(never|cannot|not(?! only)|none|neither|nor|no (experience|exposure|knowledge|background|training))\b|n['’]t\b|:\s*no\b/i;
+export function confirmed(facts) {
+  return String(facts ?? '').split(/\r?\n/).map((line) => {
+    const [, id, text] = line.match(/^(\s*-?\s*f\d+:)?(.*)$/);
+    return (id ?? '') + text
+      .replace(/\((told DRFT|evidence:)[^)]*\)?/gi, ' ')
+      .split(/(?<=[.;!?])\s+|\s+(?=(?:but|however|although|though)\b)/i)
+      .map((part) => {
+        // "Cut incidents with dbt, didn't use Kubernetes or Helm": keep what comes before the clause that says no.
+        const clauses = part.split(/,\s+/);
+        const no = clauses.findIndex((c) => NEGATED.test(c));
+        return no < 0 ? part : clauses.slice(0, no).join(', ');
+      })
+      .join(' ');
+  }).join('\n');
+}
+
 export function hasPhrase(text, phrase) {
   return new RegExp(`(^|[^a-z0-9])${escape(phrase.toLowerCase())}($|[^a-z0-9])`).test(String(text).toLowerCase());
 }

@@ -1,7 +1,7 @@
 // The 12 tells of resume slop, and the guard rails around them.
 // Every check here is deterministic: it runs without a model or an API key.
 
-import { FIRST_PERSON, TOOLS, countPhrase, firstWord, hasPhrase, hasTerm, isPast, norm, numbers, outcomeWords, terms, wordCount, wordList } from './text.mjs';
+import { confirmed, FIRST_PERSON, TOOLS, countPhrase, firstWord, hasPhrase, hasTerm, isPast, norm, numbers, outcomeWords, terms, wordCount, wordList } from './text.mjs';
 
 export const TELLS = {
   'phantom-metric': { n: 1, name: 'Phantom metric', block: true, short: 'A number or result nobody gave it.' },
@@ -67,7 +67,8 @@ const RESULT_SECTIONS = /experience|employment|work|career|projects|leadership/i
 const finding = (tell, message, extra = {}) => ({ tell, block: TELLS[tell].block, message, ...extra });
 
 // ctx: { resume (parsed), resumeText, facts, job, voice, keywords }
-export function checkEdit(edit, ctx) {
+export function checkEdit(edit, given) {
+  const ctx = { ...given, facts: confirmed(given.facts) };
   if (edit.target === 'headline') return checkHeadline(edit, ctx);
   const line = ctx.resume.byId.get(edit.target);
   if (!line) return [finding('unknown-line', `There is no editable line ${edit.target} in resume.md.`)];
@@ -298,7 +299,8 @@ function structureFindings(resume) {
 
 // The import: resume.md must say what the original resume says, nothing more.
 // source is the raw text extracted from the PDF or Word file.
-export function checkImport(resumeText, source, facts = '') {
+export function checkImport(resumeText, source, factsText = '') {
+  const facts = confirmed(factsText);
   const out = [];
   // A PDF often glues words ("FreelanceNov"). Writing them apart in resume.md is a fix, not a change.
   const loose = unglue(source);
