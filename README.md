@@ -15,9 +15,11 @@
 
 </div>
 
-**A free resume skill for Claude Code and Codex.** Bring your resume and a job description. DRFT strengthens your lines, puts the most relevant experience first, and adds only facts you confirm. It keeps your voice. You choose every change.
+**Tailor your resume to every job without starting over.** DRFT is a free skill for Claude Code and Codex. Start with one resume and paste a job description. DRFT puts relevant work first, asks for missing facts and keeps your voice. You choose each edit.
 
 Open the PDF or Word file for the job and read each changed line aloud. The accompanying `changes.md` explains the edits and helps you prepare to discuss them in an interview. Your original resume stays intact.
+
+[Compare five tailored PDFs from one fictional resume](https://usedrft.com/examples/one-resume-five-jobs?utm_source=github&utm_medium=readme&utm_campaign=five_jobs)
 
 ## Install
 
